@@ -170,8 +170,9 @@ export function crearAlmacen(octokit: ClienteGitHub, opciones: OpcionesAlmacen):
     let json: unknown;
     try {
       json = JSON.parse(decodificarBase64(archivo.content));
-    } catch (error) {
-      throw new ErrorDatosInvalidos(`«${ruta}» no contiene JSON válido: ${mensajeDe(error)}`);
+    } catch {
+      // No se incluye el mensaje de JSON.parse: contiene un fragmento del contenido de data.json.
+      throw new ErrorDatosInvalidos(`«${ruta}» no contiene JSON válido.`);
     }
     // Las versiones antiguas se migran en memoria; se guardan migradas en la siguiente escritura.
     return { datos: validarDatos(migrar(json)), sha: archivo.sha };

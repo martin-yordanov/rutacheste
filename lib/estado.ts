@@ -1,6 +1,7 @@
 import "server-only";
 
 import { ErrorConfiguracion, ErrorConflicto, ErrorDatosInvalidos, ErrorGitHub, leerDatos } from "@/lib/almacen";
+import { registrarError } from "@/lib/registro";
 
 export type EstadoAlmacen = { ok: true; existeArchivo: boolean } | { ok: false; error: string };
 
@@ -11,7 +12,7 @@ export function mensajeErrorLectura(error: unknown): string {
     error instanceof ErrorGitHub ||
     error instanceof ErrorDatosInvalidos ||
     error instanceof ErrorConflicto;
-  if (!conocido) console.error("Error inesperado al leer los datos:", error);
+  if (!conocido) registrarError("Error inesperado al leer los datos", error);
   return conocido ? error.message : "Error inesperado al leer los datos.";
 }
 

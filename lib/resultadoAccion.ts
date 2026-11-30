@@ -1,6 +1,7 @@
 import "server-only";
 
 import { ErrorConfiguracion, ErrorConflicto, ErrorDatosInvalidos, ErrorGitHub } from "@/lib/almacen";
+import { registrarError } from "@/lib/registro";
 
 /**
  * Utilidades comunes de las Server Actions (no pueden vivir en un archivo "use server",
@@ -44,13 +45,13 @@ export function traducirError(error: unknown): string {
   if (error instanceof ErrorConflicto) return MENSAJE_CONFLICTO;
   if (error instanceof ErrorGitHub && (error.status === 401 || error.status === 403)) return MENSAJE_TOKEN;
   if (error instanceof ErrorDatosInvalidos) {
-    console.error("Datos inválidos al guardar:", error.detalles);
+    registrarError("Datos inválidos al guardar", error);
     return "Los datos no son válidos y no se han guardado.";
   }
   if (error instanceof ErrorConfiguracion) {
-    console.error("Error de configuración:", error.message);
+    registrarError("Error de configuración", error);
     return "El servidor no está bien configurado. Revisa las variables de entorno.";
   }
-  console.error("Error inesperado en una acción:", error);
+  registrarError("Error inesperado en una acción", error);
   return MENSAJE_GENERICO;
 }

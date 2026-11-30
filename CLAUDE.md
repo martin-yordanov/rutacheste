@@ -107,6 +107,13 @@ Toda la interfaz, los textos, los mensajes de error y los commits de datos van e
   - la API rechaza cualquier escritura sobre ellos ("Fecha anterior al inicio del sistema");
   - el calendario no permite ir a meses anteriores al de fechaInicio.
 
+### 5.11 Pago por día sin tope
+- Cada conductor cobra por cada día lectivo que le toca según el calendario previsto (5.1), aunque el mes tenga
+  más de 22 días lectivos o un conductor tenga más días que el otro.
+- NO hay tope mensual de 75 €: `precioMensualPorConductor` y `diasReferencia` solo sirven para fijar la tarifa diaria (5.3).
+- Ejemplo: diciembre de 2026 sin festivos → Martin 12 días, Ethan 11; David (sin Tribbu) paga 81,82 € a Martin
+  y 75,00 € a Ethan.
+
 ## 6. Modelo de datos (`data.json`)
 ```json
 {

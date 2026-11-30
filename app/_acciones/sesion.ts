@@ -6,6 +6,7 @@ import { z } from "zod";
 import { cerrarSesion, crearSesion, verificarCredenciales } from "@/lib/auth";
 import { ErrorConfiguracion } from "@/lib/errores";
 import { esquemaIdConductor } from "@/lib/esquema";
+import { registrarError } from "@/lib/registro";
 
 export interface EstadoLogin {
   error: string | null;
@@ -32,7 +33,7 @@ export async function iniciarSesion(_estado: EstadoLogin, formData: FormData): P
     correcto = entrada.success && (await verificarCredenciales(entrada.data.usuario, entrada.data.contrasena));
   } catch (error) {
     if (error instanceof ErrorConfiguracion) {
-      console.error("Error de configuración al iniciar sesión:", error.message);
+      registrarError("Error de configuración al iniciar sesión", error);
       return { error: "El servidor no está bien configurado. Revisa las variables de entorno." };
     }
     throw error;
@@ -48,7 +49,7 @@ export async function iniciarSesion(_estado: EstadoLogin, formData: FormData): P
     await crearSesion(entrada.data.usuario);
   } catch (error) {
     if (error instanceof ErrorConfiguracion) {
-      console.error("Error de configuración al crear la sesión:", error.message);
+      registrarError("Error de configuración al crear la sesión", error);
       return { error: "El servidor no está bien configurado. Revisa las variables de entorno." };
     }
     throw error;

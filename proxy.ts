@@ -40,10 +40,11 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     /*
-     * Todas las rutas excepto:
+     * Todas las rutas excepto los recursos públicos (no contienen datos):
      * - _next/static, _next/image (recursos estáticos de Next)
-     * - favicon.ico
+     * - favicon.ico, icon.svg, apple-icon.png e iconos/ (iconos de la app)
+     * - manifest.webmanifest y robots.txt (el móvil y los buscadores los piden sin sesión)
      */
-    "/((?!_next/static|_next/image|favicon.ico).*)",
+    "/((?!_next/static|_next/image|favicon\\.ico$|icon\\.svg$|apple-icon\\.png$|iconos/|manifest\\.webmanifest$|robots\\.txt$).*)",
   ],
 };

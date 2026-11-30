@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { crearDatosIniciales } from "@/lib/datosIniciales";
 import { decodificarSecreto, DURACION_SESION_SEGUNDOS, firmarToken, verificarToken } from "@/lib/token";
 import type { IdConductor } from "@/lib/tipos";
+import { registrarError } from "@/lib/registro";
 
 export { verificarCredenciales } from "@/lib/credenciales";
 
@@ -55,7 +56,7 @@ export async function obtenerSesion(): Promise<Sesion | null> {
   try {
     clave = secreto();
   } catch (error) {
-    console.error("No se puede verificar la sesión:", error);
+    registrarError("No se puede verificar la sesión", error);
     return null;
   }
   const usuario = await verificarToken(token, clave);

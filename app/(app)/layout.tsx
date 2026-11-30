@@ -4,6 +4,7 @@ import { Cabecera, EsqueletoCabecera } from "@/components/Cabecera";
 import { leerDatos } from "@/lib/almacen";
 import { requerirSesion } from "@/lib/auth";
 import { prepararTextosReglas, type TextosReglas } from "@/lib/reglas";
+import { registrarError } from "@/lib/registro";
 
 /** Layout de las páginas protegidas: cabecera común + ventana de reglas. */
 export default function LayoutApp({ children }: { children: React.ReactNode }) {
@@ -31,7 +32,7 @@ async function ZonaUsuario() {
     reglasPendientes = !datos.reglasVistas[sesion.usuario];
   } catch (error) {
     // El estado del almacén ya se muestra en la página; aquí solo se desactiva "Ver reglas".
-    console.error("No se han podido leer los datos para la cabecera:", error);
+    registrarError("No se han podido leer los datos para la cabecera", error);
   }
 
   return <Cabecera nombre={sesion.nombre} textos={textos} reglasPendientes={reglasPendientes} />;
