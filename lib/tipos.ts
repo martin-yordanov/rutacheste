@@ -3,6 +3,7 @@ import type {
   esquemaConfig,
   esquemaDatos,
   esquemaEstadosTrayecto,
+  esquemaEstadoPorDefecto,
   esquemaEstadoTrayecto,
   esquemaIdConductor,
   esquemaIdPasajero,
@@ -18,6 +19,7 @@ import type {
 export type IdConductor = z.infer<typeof esquemaIdConductor>;
 export type IdPasajero = z.infer<typeof esquemaIdPasajero>;
 export type EstadoTrayecto = z.infer<typeof esquemaEstadoTrayecto>;
+export type EstadoPorDefecto = z.infer<typeof esquemaEstadoPorDefecto>;
 export type TipoDia = z.infer<typeof esquemaTipoDia>;
 export type NombreTrayecto = z.infer<typeof esquemaNombreTrayecto>;
 export type Persona = z.infer<typeof esquemaPersona>;

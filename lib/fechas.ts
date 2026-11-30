@@ -101,6 +101,24 @@ export function partesMes(mes: string): { año: number; mes: number } {
   return { año: Number(mes.slice(0, 4)), mes: Number(mes.slice(5, 7)) };
 }
 
+/** Suma (o resta) meses a "YYYY-MM". */
+export function sumarMeses(mes: string, n: number): string {
+  const { año, mes: m } = partesMes(mes);
+  const total = año * 12 + (m - 1) + n;
+  return `${Math.floor(total / 12)}-${dos((total % 12) + 1)}`;
+}
+
+/** Fechas laborables entre `desde` y `hasta` (ambas incluidas), en orden. Vacío si desde > hasta. */
+export function laborablesEntre(desde: string, hasta: string): string[] {
+  const resultado: string[] = [];
+  const fin = aDias(hasta);
+  for (let d = aDias(desde); d <= fin; d++) {
+    const fecha = desdeDias(d);
+    if (esLaborable(fecha)) resultado.push(fecha);
+  }
+  return resultado;
+}
+
 const formatoMadrid = new Intl.DateTimeFormat("en-CA", {
   timeZone: "Europe/Madrid",
   year: "numeric",

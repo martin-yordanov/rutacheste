@@ -53,8 +53,14 @@ describe("validarDatos", () => {
     ["diasReferencia cero", (d: ReturnType<typeof conCambio>) => (d.config.diasReferencia = 0)],
     ["importeNoViene negativo", (d: ReturnType<typeof conCambio>) => (d.config.importeNoViene = -0.5)],
     ["mes mal formado", (d: ReturnType<typeof conCambio>) => (d.mesesCerrados = ["2026-13"])],
+    [
+      "no_viene como estado por defecto",
+      (d: ReturnType<typeof conCambio>) =>
+        ((d.personas[2] as Record<string, unknown>).estadoPorDefecto = "no_viene"),
+    ],
+    ["fechaInicio inválida", (d: ReturnType<typeof conCambio>) => (d.config.fechaInicio = "2026-12-32")],
     ["ancla que no es lunes", (d: ReturnType<typeof conCambio>) => (d.config.anclaMiercoles.fechaLunes = "2026-12-02")],
-    ["versión desconocida", (d: ReturnType<typeof conCambio>) => ((d as Record<string, unknown>).version = 2)],
+    ["versión desconocida", (d: ReturnType<typeof conCambio>) => ((d as Record<string, unknown>).version = 3)],
   ])("rechaza: %s", (_nombre, cambio) => {
     expect(() => validarDatos(conCambio(cambio))).toThrow(ErrorDatosInvalidos);
   });

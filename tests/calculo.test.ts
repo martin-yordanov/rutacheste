@@ -18,11 +18,11 @@ import { crearDatosIniciales } from "@/lib/datosIniciales";
 import { prepararTextosReglas } from "@/lib/reglas";
 import type { IdConductor, RegistroDia } from "@/lib/tipos";
 
-import { construirDatos, fechasPorConductor, PASAJEROS, registro, trayectos } from "./ayudantes";
+import { construirDatos, fechasPorConductor, porDefecto, registro, trayectos } from "./ayudantes";
 
 const configPorDefecto = () => crearDatosIniciales().config;
 const personas = crearDatosIniciales().personas;
-const DESDE = "2026-11-30";
+const DESDE = "2026-12-01"; // fechaInicio
 
 /** Importe redondeado de un par pasajero → conductor. */
 const importe = (r: ResumenPeriodo, pasajero: string, conductor: IdConductor) =>
@@ -76,6 +76,8 @@ describe("prepararTextosReglas", () => {
       descuentoTribbu: "2,00 €",
       importeTribbu: "1,41 €",
       importeNoViene: "2,00 €",
+      sinTribbuPorDefecto: "David",
+      sinTribbuPorDefectoVarios: false,
     });
     expect(textos).not.toHaveProperty("saldoDias");
   });
@@ -113,7 +115,7 @@ describe("conductorPrevisto", () => {
 // ── Registro efectivo y día ──────────────────────────────────────────────────
 
 describe("registroEfectivo y resumenDia", () => {
-  it("sin registro: lectivo, conductor previsto y todos en tribbu", () => {
+  it("sin registro: lectivo, conductor previsto y estados por defecto (David 🚗, resto ✅)", () => {
     const r = registroEfectivo(construirDatos(), "2026-12-03");
     expect(r).toEqual({
       fecha: "2026-12-03",
@@ -121,24 +123,42 @@ describe("registroEfectivo y resumenDia", () => {
       motivo: null,
       conductorPrevisto: "yo",
       conductorReal: "yo",
-      trayectos: trayectos("tribbu"),
+      trayectos: porDefecto(),
       registrado: false,
     });
   });
 
-  it("(19) un pasajero ausente en la vuelta cuenta como tribbu; sin conductorReal → previsto", () => {
+  it("(19) un pasajero ausente en un trayecto toma su estado por defecto; sin conductorReal → previsto", () => {
     const datos = construirDatos({
-      registros: { "2026-12-01": { trayectos: { ida: { david: "sin_tribbu" }, vuelta: { nico: "no_viene" } } } },
+      registros: { "2026-12-01": { trayectos: { ida: { carlos: "sin_tribbu" }, vuelta: { nico: "no_viene" } } } },
     });
     const r = registroEfectivo(datos, "2026-12-01");
     expect(r.registrado).toBe(true);
     expect(r.conductorReal).toBe("ethan");
-    expect(r.trayectos.vuelta).toEqual({ david: "tribbu", nico: "no_viene", carlos: "tribbu" });
+    expect(r.trayectos.ida).toEqual({ david: "sin_tribbu", nico: "tribbu", carlos: "sin_tribbu" });
+    expect(r.trayectos.vuelta).toEqual({ david: "sin_tribbu", nico: "no_viene", carlos: "tribbu" });
 
     const dia = resumenDia(datos, "2026-12-01");
     const p = preciosDesdeConfig(datos.config);
-    expect(dia.pasajeros.find((x) => x.id === "david")!.importe).toBeCloseTo(p.importeSinTribbu + p.importeTribbu, 10);
+    expect(dia.pasajeros.find((x) => x.id === "carlos")!.importe).toBeCloseTo(p.importeSinTribbu + p.importeTribbu, 10);
     expect(dia.cambioConductor).toBe(false);
+  });
+
+  it("(4) David ausente en un trayecto → ese trayecto cuenta como sin_tribbu", () => {
+    const datos = construirDatos({
+      registros: { "2026-12-03": { trayectos: { ida: { david: "no_viene" }, vuelta: { nico: "tribbu" } } } },
+    });
+    const dia = resumenDia(datos, "2026-12-03");
+    const david = dia.pasajeros.find((x) => x.id === "david")!;
+    expect(david.vuelta).toBe("sin_tribbu");
+    const p = preciosDesdeConfig(datos.config);
+    expect(david.importe).toBeCloseTo(p.importeNoViene + p.importeSinTribbu, 10);
+  });
+
+  it("un estado por defecto ausente en la ficha vale tribbu", () => {
+    const datos = construirDatos();
+    delete datos.personas[2].estadoPorDefecto; // david sin campo
+    expect(registroEfectivo(datos, "2026-12-01").trayectos.ida.david).toBe("tribbu");
   });
 
   it("cambioConductor solo en días lectivos", () => {
@@ -184,13 +204,19 @@ describe("valores de referencia de CLAUDE.md 5.9", () => {
     expect(r.totalPorConductor).toEqual({ yo: 225, ethan: 225 });
   });
 
-  it("(6) 22 lectivos sin registros (todo tribbu) → 31,00 €", () => {
+  it("(6) 22 lectivos sin registros → David 75,00 € a cada conductor; Nico y Carlos, 31,00 €", () => {
     const f = fechasPorConductor(config, DESDE, { yo: 11, ethan: 11 });
     const r = resumenPeriodo(construirDatos(), f.todas);
     for (const p of r.pagos) {
-      expect(p.importe).toBe(31);
-      expect(p.trayectosTribbu).toBe(22);
+      if (p.pasajero === "david") {
+        expect(p.importe).toBe(75);
+        expect(p.trayectosSinTribbu).toBe(22);
+      } else {
+        expect(p.importe).toBe(31);
+        expect(p.trayectosTribbu).toBe(22);
+      }
     }
+    expect(r.totalPorPasajero).toEqual({ david: 150, nico: 62, carlos: 62 });
   });
 
   it("(7) un pasajero no_viene ida y vuelta 2 días de Ethan → 69,36 € a Ethan y 75,00 € a Martin", () => {
@@ -223,10 +249,10 @@ describe("valores de referencia de CLAUDE.md 5.9", () => {
   it("(10) Ethan conduce un jueves → el dinero va a yo y el saldo pasa de 9 a 10", () => {
     const datos = construirDatos({ registros: { "2026-12-03": { conductorReal: "ethan" } } });
     const r = resumenPeriodo(datos, ["2026-12-03"]);
-    for (const pasajero of PASAJEROS) {
-      expect(importe(r, pasajero, "yo")).toBe(2.82); // 2 × 1,409091
-      expect(importe(r, pasajero, "ethan")).toBe(0);
-    }
+    expect(importe(r, "david", "yo")).toBe(6.82); // 2 × 3,409091 (sin Tribbu por defecto)
+    expect(importe(r, "nico", "yo")).toBe(2.82); // 2 × 1,409091
+    expect(importe(r, "carlos", "yo")).toBe(2.82);
+    expect(r.totalPorConductor.ethan).toBe(0);
     expect(saldoDiasDebidos(construirDatos())).toMatchObject({ deudor: "yo", acreedor: "ethan", dias: 9 });
     expect(saldoDiasDebidos(datos)).toMatchObject({ deudor: "yo", acreedor: "ethan", dias: 10 });
     expect(saldoDiasDebidos(datos).movimientos).toEqual([{ fecha: "2026-12-03", debe: "yo", a: "ethan" }]);
@@ -235,7 +261,10 @@ describe("valores de referencia de CLAUDE.md 5.9", () => {
   it("(11) kmPorTrayecto = 100 → los trayectos tribbu suman 0,00 €", () => {
     const f = fechasPorConductor(config, DESDE, { yo: 3, ethan: 3 });
     const r = resumenPeriodo(construirDatos({ config: { kmPorTrayecto: 100 } }), f.todas);
-    expect(r.totalGeneral).toBe(0);
+    expect(r.totalPorPasajero.nico).toBe(0);
+    expect(r.totalPorPasajero.carlos).toBe(0);
+    // David no usa Tribbu: 6 trayectos completos con cada conductor → 20,45 + 20,45 (suma de pares redondeados, 5.7).
+    expect(r.totalPorPasajero.david).toBe(40.9);
   });
 });
 
@@ -254,8 +283,8 @@ describe("resumenPeriodo", () => {
     expect(dia.total).toBe(0);
     expect(dia.pasajeros.every((p) => p.importe === 0)).toBe(true);
     // Solo el lunes 7 (Ethan, todo tribbu) suma: 2 × 1,409091 por pasajero.
-    expect(r.pagos.filter((p) => p.conductor === "ethan").every((p) => p.trayectosSinTribbu === 0)).toBe(true);
-    expect(r.totalPorConductor).toEqual({ yo: 0, ethan: 8.46 });
+    // Solo el lunes 7 (Ethan, estados por defecto) suma: David 2 × 3,409091; Nico y Carlos 2 × 1,409091.
+    expect(r.totalPorConductor).toEqual({ yo: 0, ethan: 12.46 });
   });
 
   it("(14) redondeo: 7 trayectos tribbu → 9,86 € (no 7 × 1,41 = 9,87 €)", () => {
@@ -263,10 +292,10 @@ describe("resumenPeriodo", () => {
     const f = fechasPorConductor(configPorDefecto(), DESDE, { yo: 4, ethan: 0 });
     const datos = construirDatos({
       config: { importeNoViene: 0 },
-      registros: { [f.yo[3]]: { trayectos: trayectos("tribbu", { vuelta: { david: "no_viene" } }) } },
+      registros: { [f.yo[3]]: { trayectos: trayectos("tribbu", { vuelta: { nico: "no_viene" } }) } },
     });
     const r = resumenPeriodo(datos, f.yo);
-    const pago = r.pagos.find((p) => p.pasajero === "david" && p.conductor === "yo")!;
+    const pago = r.pagos.find((p) => p.pasajero === "nico" && p.conductor === "yo")!;
     expect(pago.trayectosTribbu).toBe(7);
     expect(pago.trayectosNoViene).toBe(1);
     expect(pago.importeExacto).toBeCloseTo(9.863636, 6);
@@ -294,7 +323,9 @@ describe("resumenPeriodo", () => {
     // 7 trayectos tribbu por par → cada importe 9,86 (exacto 9,8636…). Por conductor: 3 × 9,86 = 29,58,
     // aunque la suma exacta (29,5909…) redondeada sería 29,59.
     const f = fechasPorConductor(configPorDefecto(), DESDE, { yo: 4, ethan: 4 });
-    const registros: Record<string, Partial<RegistroDia>> = {};
+    const registros: Record<string, Partial<RegistroDia>> = Object.fromEntries(
+      f.todas.map((fecha) => [fecha, { trayectos: trayectos("tribbu") }]),
+    );
     for (const fecha of [f.yo[3], f.ethan[3]]) {
       registros[fecha] = {
         trayectos: trayectos("tribbu", { vuelta: { david: "no_viene", nico: "no_viene", carlos: "no_viene" } }),
@@ -361,9 +392,9 @@ describe("saldoDiasDebidos y textoSaldo", () => {
   });
 
   it("(15) Martin conduce un lunes → yo debe 8", () => {
-    const saldo = saldoDiasDebidos(construirDatos({ registros: martinConduce(["2026-11-30"]) }));
+    const saldo = saldoDiasDebidos(construirDatos({ registros: martinConduce(["2026-12-07"]) }));
     expect(saldo).toMatchObject({ deudor: "yo", acreedor: "ethan", dias: 8 });
-    expect(saldo.movimientos).toEqual([{ fecha: "2026-11-30", debe: "ethan", a: "yo" }]);
+    expect(saldo.movimientos).toEqual([{ fecha: "2026-12-07", debe: "ethan", a: "yo" }]);
   });
 
   it("(16) el saldo cambia de signo: 10 días de Ethan conduce Martin → Ethan debe 1 a Martin", () => {
@@ -411,6 +442,44 @@ describe("saldoDiasDebidos y textoSaldo", () => {
   it("textoSaldo en singular y plural", () => {
     expect(textoSaldo({ deudor: "yo", acreedor: "ethan", dias: 1 }, personas)).toBe("Martin debe 1 día a Ethan");
     expect(textoSaldo({ deudor: "ethan", acreedor: "yo", dias: 3 }, personas)).toBe("Ethan debe 3 días a Martin");
+  });
+});
+
+// ── Fecha de inicio (5.10) ───────────────────────────────────────────────────
+
+describe("fecha de inicio del sistema", () => {
+  const anterior = {
+    "2026-11-26": { conductorReal: "ethan" as const, trayectos: trayectos("no_viene") }, // jueves de Martin
+    "2026-11-30": { conductorReal: "yo" as const, trayectos: trayectos("sin_tribbu") }, // lunes de Ethan
+  };
+
+  it("(5) un registro anterior a fechaInicio (con cambio de conductor) no afecta al resumen ni al saldo", () => {
+    const datos = construirDatos({ registros: anterior });
+    const con = resumenPeriodo(datos, ["2026-11-26", "2026-11-30", "2026-12-01"]);
+    const sin = resumenPeriodo(construirDatos(), ["2026-12-01"]);
+    expect(con).toEqual(sin);
+    expect(con.diasLectivos).toEqual(["2026-12-01"]);
+    expect(saldoDiasDebidos(datos)).toEqual({ deudor: "yo", acreedor: "ethan", dias: 9, movimientos: [] });
+  });
+
+  it("(7) resumenMes de noviembre de 2026 → sin días lectivos y todo a 0", () => {
+    const r = resumenMes(construirDatos({ registros: anterior }), 2026, 11);
+    expect(r.diasLectivos).toEqual([]);
+    expect(r.diasSinClase).toEqual([]);
+    expect(r.detalleDias).toEqual([]);
+    expect(r.diasPorConductorPrevisto).toEqual({ yo: 0, ethan: 0 });
+    expect(r.pagos).toHaveLength(6);
+    expect(r.pagos.every((p) => p.importe === 0)).toBe(true);
+    expect(r.totalGeneral).toBe(0);
+    expect(r.parcial).toBe(false);
+  });
+
+  it("si fechaInicio cae a mitad de mes, solo cuentan los días desde esa fecha", () => {
+    const datos = construirDatos({ config: { fechaInicio: "2026-12-14" } });
+    const r = resumenMes(datos, 2026, 12);
+    expect(r.diasLectivos[0]).toBe("2026-12-14");
+    expect(r.diasLectivos).toHaveLength(14);
+    expect(resumenMes(datos, 2026, 12, { hasta: "2026-12-10" })).toMatchObject({ diasLectivos: [], parcial: true });
   });
 });
 

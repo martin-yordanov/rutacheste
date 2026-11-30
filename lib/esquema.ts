@@ -7,6 +7,9 @@ import { diaSemana, esFechaValida, esLaborable, esMesValido } from "@/lib/fechas
  * Los tipos del dominio se derivan de aquí (ver /lib/tipos.ts).
  */
 
+/** Versión actual del esquema de data.json (ver lib/migraciones.ts). */
+export const VERSION_DATOS = 2;
+
 // ── Formatos ─────────────────────────────────────────────────────────────────
 
 export const esquemaFecha = z
@@ -39,13 +42,20 @@ export const esquemaNombreTrayecto = z.enum(["ida", "vuelta"]);
 
 // ── Estructuras ──────────────────────────────────────────────────────────────
 
+/** Estado por defecto de un pasajero ("no_viene" no se admite como valor por defecto). */
+export const esquemaEstadoPorDefecto = z.enum(["tribbu", "sin_tribbu"], {
+  message: 'El estado por defecto debe ser "tribbu" o "sin_tribbu"',
+});
+
 export const esquemaPersona = z.object({
   id: z.string().min(1, { message: "El id de la persona no puede estar vacío" }),
   nombre: z.string().min(1, { message: "El nombre de la persona no puede estar vacío" }),
   conductor: z.boolean(),
+  /** Solo pasajeros. Si falta, "tribbu". */
+  estadoPorDefecto: esquemaEstadoPorDefecto.optional(),
 });
 
-/** Estado de cada pasajero en un trayecto. Un pasajero que no aparece se considera "tribbu". */
+/** Estado de cada pasajero en un trayecto. Un pasajero que no aparece tiene su estado por defecto. */
 export const esquemaEstadosTrayecto = z.record(esquemaIdPasajero, esquemaEstadoTrayecto);
 
 export const esquemaTrayectos = z.object({
@@ -88,11 +98,13 @@ export const esquemaConfig = z.object({
     .refine((s) => s.deudor !== s.acreedor, {
       message: "El deudor y el acreedor del saldo inicial deben ser distintos",
     }),
+  /** Primer día del sistema: lo anterior no cuenta para nada (regla 5.10). */
+  fechaInicio: esquemaFecha,
 });
 
 export const esquemaDatos = z
   .object({
-    version: z.literal(1, { message: "Versión de datos no soportada (se esperaba 1)" }),
+    version: z.literal(VERSION_DATOS, { message: `Versión de datos no soportada (se esperaba ${VERSION_DATOS})` }),
     config: esquemaConfig,
     personas: z.array(esquemaPersona),
     dias: z.record(

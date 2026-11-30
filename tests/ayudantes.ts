@@ -1,7 +1,7 @@
 import { conductorPrevisto } from "@/lib/calculo";
 import { crearDatosIniciales } from "@/lib/datosIniciales";
 import { esLaborable, sumarDias } from "@/lib/fechas";
-import type { Config, Datos, EstadosTrayecto, EstadoTrayecto, IdConductor, RegistroDia } from "@/lib/tipos";
+import type { Config, Datos, EstadosTrayecto, EstadoTrayecto, IdConductor, RegistroDia, Trayectos } from "@/lib/tipos";
 
 export const PASAJEROS = ["david", "nico", "carlos"] as const;
 
@@ -31,8 +31,14 @@ export function registro(parcial: Partial<RegistroDia> = {}): RegistroDia {
 export function trayectos(
   estado: EstadoTrayecto,
   excepciones: { ida?: EstadosTrayecto; vuelta?: EstadosTrayecto } = {},
-): RegistroDia["trayectos"] {
+): Trayectos {
   const base = Object.fromEntries(PASAJEROS.map((p) => [p, estado]));
+  return { ida: { ...base, ...excepciones.ida }, vuelta: { ...base, ...excepciones.vuelta } };
+}
+
+/** Ida y vuelta con los estados por defecto de los datos iniciales: David 🚗, Nico y Carlos ✅. */
+export function porDefecto(excepciones: { ida?: EstadosTrayecto; vuelta?: EstadosTrayecto } = {}): Trayectos {
+  const base = { david: "sin_tribbu", nico: "tribbu", carlos: "tribbu" } as const;
   return { ida: { ...base, ...excepciones.ida }, vuelta: { ...base, ...excepciones.vuelta } };
 }
 
@@ -52,4 +58,39 @@ export function fechasPorConductor(
     if (res[c].length < n[c]) res[c].push(fecha);
   }
   return { ...res, todas: [...res.yo, ...res.ethan].sort() };
+}
+
+/** data.json tal como lo guardaba la versión 1 (con algo de historia: días, mes cerrado, reglas vistas). */
+export function datosV1() {
+  return {
+    version: 1,
+    config: {
+      precioMensualPorConductor: 75,
+      diasReferencia: 22,
+      kmPorTrayecto: 50,
+      bonoTribbuPorKm: 0.04,
+      importeNoViene: 2,
+      anclaMiercoles: { fechaLunes: "2026-11-30", conductor: "yo" },
+      saldoInicialDias: { deudor: "yo", acreedor: "ethan", dias: 9 },
+    },
+    personas: [
+      { id: "yo", nombre: "Martin", conductor: true },
+      { id: "ethan", nombre: "Ethan", conductor: true },
+      { id: "david", nombre: "David", conductor: false },
+      { id: "nico", nombre: "Nico", conductor: false },
+      { id: "carlos", nombre: "Carlos", conductor: false },
+    ],
+    dias: {
+      "2026-12-02": {
+        tipo: "lectivo",
+        motivo: null,
+        conductorReal: "ethan",
+        trayectos: { ida: { nico: "no_viene" }, vuelta: {} },
+        registradoPor: "yo",
+        actualizado: "2026-12-02T18:30:00.000Z",
+      },
+    },
+    mesesCerrados: ["2026-11"],
+    reglasVistas: { yo: true, ethan: false },
+  };
 }

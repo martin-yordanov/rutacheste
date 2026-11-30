@@ -3,6 +3,7 @@ import type {
   Config,
   Datos,
   EstadosTrayecto,
+  EstadoPorDefecto,
   EstadoTrayecto,
   IdConductor,
   IdPasajero,
@@ -20,13 +21,28 @@ import type {
 
 export const CONDUCTORES = ["yo", "ethan"] as const satisfies readonly IdConductor[];
 const TRAYECTOS = ["ida", "vuelta"] as const satisfies readonly NombreTrayecto[];
-const ESTADO_POR_DEFECTO: EstadoTrayecto = "tribbu";
 
 const otroConductor = (c: IdConductor): IdConductor => (c === "yo" ? "ethan" : "yo");
 
 /** Ids de los pasajeros, en el orden de `personas`. */
 export function idsPasajeros(datos: Pick<Datos, "personas">): IdPasajero[] {
   return datos.personas.filter((p) => !p.conductor).map((p) => p.id);
+}
+
+/** Estado por defecto de un pasajero (5.4): el de su ficha o, si no tiene, "tribbu". */
+export function estadoPorDefecto(datos: Pick<Datos, "personas">, id: IdPasajero): EstadoPorDefecto {
+  return datos.personas.find((p) => p.id === id)?.estadoPorDefecto ?? "tribbu";
+}
+
+/** Ida y vuelta con cada pasajero en su estado por defecto. */
+export function trayectosPorDefecto(datos: Pick<Datos, "personas">): Record<NombreTrayecto, EstadosTrayecto> {
+  const estados = Object.fromEntries(idsPasajeros(datos).map((id) => [id, estadoPorDefecto(datos, id)]));
+  return { ida: { ...estados }, vuelta: { ...estados } };
+}
+
+/** true si la fecha es anterior al inicio del sistema (5.10): no cuenta para nada. */
+export function esAnteriorAlInicio(fecha: string, config: Pick<Config, "fechaInicio">): boolean {
+  return fecha < config.fechaInicio;
 }
 
 // ── Precios ──────────────────────────────────────────────────────────────────
@@ -114,7 +130,7 @@ export interface RegistroEfectivo {
   motivo: string | null;
   conductorPrevisto: IdConductor;
   conductorReal: IdConductor;
-  /** Todos los pasajeros actuales en ida y vuelta, con "tribbu" donde no hay dato. */
+  /** Todos los pasajeros actuales en ida y vuelta, con su estado por defecto donde no hay dato. */
   trayectos: Record<NombreTrayecto, EstadosTrayecto>;
   /** true si el día existía en data.json. */
   registrado: boolean;
@@ -124,12 +140,12 @@ export interface RegistroEfectivo {
 export function registroEfectivo(datos: Datos, fecha: string): RegistroEfectivo {
   const previsto = conductorPrevisto(fecha, datos.config);
   const registro = datos.dias[fecha];
-  const pasajeros = idsPasajeros(datos);
+  const porDefecto = trayectosPorDefecto(datos);
 
   const trayectos = Object.fromEntries(
     TRAYECTOS.map((t) => [
       t,
-      Object.fromEntries(pasajeros.map((id) => [id, registro?.trayectos?.[t]?.[id] ?? ESTADO_POR_DEFECTO])),
+      Object.fromEntries(Object.entries(porDefecto[t]).map(([id, e]) => [id, registro?.trayectos?.[t]?.[id] ?? e])),
     ]),
   ) as Record<NombreTrayecto, EstadosTrayecto>;
 
@@ -230,12 +246,13 @@ const CAMPO_CONTADOR: Record<EstadoTrayecto, "trayectosTribbu" | "trayectosSinTr
 
 /**
  * Núcleo del cálculo sobre una lista de fechas laborables (se ordenan y se quitan duplicados).
+ * Las fechas anteriores a config.fechaInicio se ignoran (5.10).
  * El dinero de cada día va siempre al conductor PREVISTO (regla 5.5).
  */
 export function resumenPeriodo(datos: Datos, fechas: readonly string[]): ResumenPeriodo {
   const precios = preciosDesdeConfig(datos.config);
   const pasajeros = idsPasajeros(datos);
-  const fechasOrdenadas = [...new Set(fechas)].sort();
+  const fechasOrdenadas = [...new Set(fechas)].filter((f) => !esAnteriorAlInicio(f, datos.config)).sort();
 
   const pagos: Pago[] = pasajeros.flatMap((pasajero) =>
     CONDUCTORES.map((conductor) => ({
@@ -305,7 +322,8 @@ export interface ResumenMes extends ResumenPeriodo {
 
 /** Resumen de un mes (mes de 1 a 12), opcionalmente solo hasta una fecha (incluida). */
 export function resumenMes(datos: Datos, año: number, mes: number, opciones: { hasta?: string } = {}): ResumenMes {
-  const todas = diasLaborablesMes(año, mes);
+  // Los días anteriores al inicio del sistema no existen a efectos de cálculo (5.10).
+  const todas = diasLaborablesMes(año, mes).filter((f) => !esAnteriorAlInicio(f, datos.config));
   const { hasta } = opciones;
   const fechas = hasta ? todas.filter((f) => f <= hasta) : todas;
   const clave = `${año}-${String(mes).padStart(2, "0")}`;
@@ -333,9 +351,9 @@ export type SaldoDias = (
 ) & { movimientos: MovimientoDias[] };
 
 /**
- * Saldo neto de días debidos (regla 5.6): parte de config.saldoInicialDias y suma 1 día que el previsto
- * debe al real por cada día LECTIVO registrado (de cualquier mes, hasta `hasta` incluido) en el que
- * condujo otro. Los días "sin_clase" no cuentan. No afecta al dinero.
+ * Saldo neto de días debidos (regla 5.6): parte de config.saldoInicialDias (el saldo a fechaInicio) y suma
+ * 1 día que el previsto debe al real por cada día LECTIVO registrado (desde fechaInicio y hasta `hasta`
+ * incluido) en el que condujo otro. Los días "sin_clase" no cuentan. No afecta al dinero.
  */
 export function saldoDiasDebidos(datos: Datos, hasta?: string): SaldoDias {
   // Saldo con signo: positivo = "yo" debe días a "ethan".
@@ -345,6 +363,7 @@ export function saldoDiasDebidos(datos: Datos, hasta?: string): SaldoDias {
 
   for (const fecha of Object.keys(datos.dias).sort()) {
     if (hasta && fecha > hasta) break;
+    if (esAnteriorAlInicio(fecha, datos.config)) continue;
     const registro = datos.dias[fecha];
     if (registro.tipo !== "lectivo" || !registro.conductorReal) continue;
     const previsto = conductorPrevisto(fecha, datos.config);

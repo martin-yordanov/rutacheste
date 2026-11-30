@@ -5,6 +5,7 @@ import { Octokit } from "@octokit/rest";
 import { crearDatosIniciales } from "@/lib/datosIniciales";
 import { ErrorConfiguracion } from "@/lib/errores";
 import { ErrorDatosInvalidos, validarDatos } from "@/lib/esquema";
+import { migrar } from "@/lib/migraciones";
 import type { Datos } from "@/lib/tipos";
 
 export { ErrorConfiguracion, ErrorDatosInvalidos };
@@ -172,7 +173,8 @@ export function crearAlmacen(octokit: ClienteGitHub, opciones: OpcionesAlmacen):
     } catch (error) {
       throw new ErrorDatosInvalidos(`«${ruta}» no contiene JSON válido: ${mensajeDe(error)}`);
     }
-    return { datos: validarDatos(json), sha: archivo.sha };
+    // Las versiones antiguas se migran en memoria; se guardan migradas en la siguiente escritura.
+    return { datos: validarDatos(migrar(json)), sha: archivo.sha };
   }
 
   async function guardarDatos(mutador: Mutador, mensaje: string, usuario: string): Promise<Datos> {

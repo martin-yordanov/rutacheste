@@ -46,7 +46,7 @@ Toda la interfaz, los textos, los mensajes de error y los commits de datos van e
 - Lunes y martes → ethan. Jueves y viernes → yo.
 - Miércoles → alterna cada semana natural (lunes a domingo).
   Ancla: semana que empieza el lunes 2026-11-30 → conduce "yo" (miércoles 2026-12-02).
-  Nº de semanas entre el lunes de la fecha y el ancla: par → "yo"; impar → "ethan". Funciona también hacia atrás.
+  Nº de semanas entre el lunes de la fecha y el ancla: par → config.anclaMiercoles.conductor; impar → el otro conductor. Funciona también hacia atrás.
   La alternancia continúa aunque un miércoles sea festivo.
 - Sábados y domingos no existen en el sistema.
 
@@ -67,7 +67,9 @@ Toda la interfaz, los textos, los mensajes de error y los commits de datos van e
 | "tribbu" | Viene e inicia el trayecto en Tribbu | max(0, p − d) ≈ 1,41 € |
 | "sin_tribbu" | Viene pero no inicia Tribbu (o no lo usa, como David) | p ≈ 3,41 € |
 | "no_viene" | No viene; paga por tener la plaza reservada | importeNoViene = 2,00 € |
-- Estado por defecto (si no hay registro): "tribbu".
+- Estado por defecto (si no hay registro o falta el pasajero en un trayecto): el `estadoPorDefecto` de cada
+  pasajero ("tribbu" | "sin_tribbu"; si falta, "tribbu"). David → "sin_tribbu" (no usa la app); Nico y Carlos → "tribbu".
+  "no_viene" nunca puede ser estado por defecto.
 - El descuento Tribbu NUNCA se aplica a "no_viene".
 - El importe de "tribbu" nunca es negativo.
 
@@ -91,17 +93,24 @@ Toda la interfaz, los textos, los mensajes de error y los commits de datos van e
 
 ### 5.9 Valores de referencia (deben cumplirse en los tests)
 1. 22 lectivos (11 de cada conductor), todos "sin_tribbu" → 75,00 € a cada conductor por pasajero.
-2. 22 lectivos, sin registros (todo "tribbu") → 31,00 € a cada conductor por pasajero.
+2. 22 lectivos sin registros (estados por defecto) → David paga 75,00 € a cada conductor; Nico y Carlos, 31,00 €.
 3. Como (1), pero un pasajero "no_viene" en ida y vuelta 2 días de Ethan → 69,36 € a Ethan, 75,00 € a "yo".
 4. Como (1), pero un día de Ethan un pasajero solo va a la ida (vuelta "no_viene") → 73,59 € a Ethan.
 5. 12 lectivos (6 + 6), todos "sin_tribbu" → 40,91 € a cada conductor.
 6. Ethan conduce un jueves → el dinero de ese día va a "yo" y el saldo pasa de 9 a 10 días debidos.
 7. kmPorTrayecto = 100 → un trayecto "tribbu" vale 0,00 €.
 
+### 5.10 Fecha de inicio del sistema
+- `config.fechaInicio` = "2026-12-01". Los días anteriores no existen a efectos de cálculo:
+  - no cuentan en los resúmenes (ni importes ni días lectivos) y no aparecen como "sin revisar";
+  - no cuentan para el saldo de días debidos: el saldo inicial de config es el saldo a fechaInicio;
+  - la API rechaza cualquier escritura sobre ellos ("Fecha anterior al inicio del sistema");
+  - el calendario no permite ir a meses anteriores al de fechaInicio.
+
 ## 6. Modelo de datos (`data.json`)
 ```json
 {
-  "version": 1,
+  "version": 2,
   "config": {
     "precioMensualPorConductor": 75,
     "diasReferencia": 22,
@@ -109,14 +118,15 @@ Toda la interfaz, los textos, los mensajes de error y los commits de datos van e
     "bonoTribbuPorKm": 0.04,
     "importeNoViene": 2.00,
     "anclaMiercoles": { "fechaLunes": "2026-11-30", "conductor": "yo" },
-    "saldoInicialDias": { "deudor": "yo", "acreedor": "ethan", "dias": 9 }
+    "saldoInicialDias": { "deudor": "yo", "acreedor": "ethan", "dias": 9 },
+    "fechaInicio": "2026-12-01"
   },
   "personas": [
     { "id": "yo", "nombre": "Martin", "conductor": true },
     { "id": "ethan", "nombre": "Ethan", "conductor": true },
-    { "id": "david", "nombre": "David", "conductor": false },
-    { "id": "nico", "nombre": "Nico", "conductor": false },
-    { "id": "carlos", "nombre": "Carlos", "conductor": false }
+    { "id": "david", "nombre": "David", "conductor": false, "estadoPorDefecto": "sin_tribbu" },
+    { "id": "nico", "nombre": "Nico", "conductor": false, "estadoPorDefecto": "tribbu" },
+    { "id": "carlos", "nombre": "Carlos", "conductor": false, "estadoPorDefecto": "tribbu" }
   ],
   "dias": {
     "2026-12-02": {
@@ -137,8 +147,11 @@ Toda la interfaz, los textos, los mensajes de error y los commits de datos van e
 ```
 - Fechas en formato `YYYY-MM-DD`, en hora de Europe/Madrid. Nunca construir fechas con `new Date("YYYY-MM-DD")`
   sin tener en cuenta la zona horaria; usar utilidades propias en /lib/fechas.ts.
-- Día lectivo sin registro, o pasajero ausente en un trayecto → conductorReal = previsto y estado "tribbu".
-- `version` permite migraciones futuras del esquema.
+- Día lectivo sin registro, o pasajero ausente en un trayecto → conductorReal = previsto y el `estadoPorDefecto`
+  del pasajero (si falta, "tribbu").
+- `version` permite migraciones del esquema (lib/migraciones.ts). Versión actual: 2. Al leer, una versión
+  anterior se migra en memoria y se guarda migrada en la siguiente escritura (nunca un commit solo para migrar).
+  v1 → v2: añade `estadoPorDefecto` a los pasajeros y `config.fechaInicio`.
 
 ## 7. Estructura de carpetas
 ```

@@ -35,6 +35,13 @@ export function ContenidoReglas({ textos: t }: { textos: TextosReglas }) {
       cuerpo: (
         <>
           Pagas el trayecto completo: <Importe>{t.precioTrayecto}</Importe>.
+          {t.sinTribbuPorDefecto && (
+            <>
+              {" "}
+              Es el estado por defecto de {t.sinTribbuPorDefecto}, porque{" "}
+              {t.sinTribbuPorDefectoVarios ? "no usan" : "no usa"} la app.
+            </>
+          )}
         </>
       ),
     },

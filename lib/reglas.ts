@@ -14,6 +14,10 @@ export interface TextosReglas {
   descuentoTribbu: string;
   importeTribbu: string;
   importeNoViene: string;
+  /** Pasajeros cuyo estado por defecto es "sin_tribbu" ("David"), o null si no hay ninguno. */
+  sinTribbuPorDefecto: string | null;
+  /** true si hay más de uno (para concordar «no usa» / «no usan»). */
+  sinTribbuPorDefectoVarios: boolean;
 }
 
 function nombre(personas: Persona[], id: IdConductor): string {
@@ -22,6 +26,7 @@ function nombre(personas: Persona[], id: IdConductor): string {
 
 export function prepararTextosReglas(config: Config, personas: Persona[]): TextosReglas {
   const precios = preciosDesdeConfig(config);
+  const sinTribbu = personas.filter((p) => !p.conductor && p.estadoPorDefecto === "sin_tribbu").map((p) => p.nombre);
   return {
     nombreYo: nombre(personas, "yo"),
     nombreEthan: nombre(personas, "ethan"),
@@ -31,5 +36,7 @@ export function prepararTextosReglas(config: Config, personas: Persona[]): Texto
     descuentoTribbu: formatearEuros(precios.descuentoTribbu),
     importeTribbu: formatearEuros(precios.importeTribbu),
     importeNoViene: formatearEuros(precios.importeNoViene),
+    sinTribbuPorDefecto: sinTribbu.length ? new Intl.ListFormat("es", { type: "conjunction" }).format(sinTribbu) : null,
+    sinTribbuPorDefectoVarios: sinTribbu.length > 1,
   };
 }

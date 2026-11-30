@@ -13,6 +13,8 @@ import {
 import { crearDatosIniciales } from "@/lib/datosIniciales";
 import type { Datos } from "@/lib/tipos";
 
+import { datosV1 } from "./ayudantes";
+
 // ── Doble de Octokit ─────────────────────────────────────────────────────────
 
 function errorHttp(status: number, mensaje = `HTTP ${status}`) {
@@ -124,6 +126,39 @@ describe("leerDatos", () => {
 });
 
 // ── guardarDatos ─────────────────────────────────────────────────────────────
+
+describe("migración al leer", () => {
+  it("(2) leer un data.json v1 devuelve la v2 sin hacer ningún commit", async () => {
+    const { almacen, getContent, createOrUpdateFileContents } = crearDoble();
+    getContent.mockResolvedValue(respuestaArchivo(JSON.stringify(datosV1(), null, 2), "sha-v1"));
+
+    const { datos, sha } = await almacen.leerDatos();
+
+    expect(sha).toBe("sha-v1");
+    expect(datos.version).toBe(2);
+    expect(datos.config.fechaInicio).toBe("2026-12-01");
+    expect(datos.personas.find((p) => p.id === "david")?.estadoPorDefecto).toBe("sin_tribbu");
+    expect(datos.reglasVistas).toEqual({ yo: true, ethan: false });
+    expect(datos.dias).toEqual(datosV1().dias);
+    expect(createOrUpdateFileContents).not.toHaveBeenCalled();
+  });
+
+  it("la siguiente escritura guarda la versión migrada", async () => {
+    const { almacen, getContent, createOrUpdateFileContents } = crearDoble();
+    getContent.mockResolvedValue(respuestaArchivo(JSON.stringify(datosV1()), "sha-v1"));
+    createOrUpdateFileContents.mockResolvedValue({});
+
+    await almacen.guardarDatos((d) => {
+      d.reglasVistas.ethan = true;
+    }, "marcar reglas como leídas", "ethan");
+
+    const escrito = contenidoEscrito(createOrUpdateFileContents.mock.calls[0][0]);
+    expect(createOrUpdateFileContents.mock.calls[0][0].sha).toBe("sha-v1");
+    expect(escrito.version).toBe(2);
+    expect(escrito.config.fechaInicio).toBe("2026-12-01");
+    expect(escrito.reglasVistas).toEqual({ yo: true, ethan: true });
+  });
+});
 
 describe("guardarDatos", () => {
   it("crea el archivo cuando no existe (PUT sin sha)", async () => {

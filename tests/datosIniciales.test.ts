@@ -11,12 +11,20 @@ describe("crearDatosIniciales", () => {
     });
   });
 
-  it("empieza vacío, con versión 1 y las reglas sin ver", () => {
+  it("empieza vacío, con versión 2, fechaInicio y las reglas sin ver", () => {
     const d = crearDatosIniciales();
-    expect(d.version).toBe(1);
+    expect(d.version).toBe(2);
+    expect(d.config.fechaInicio).toBe("2026-12-01");
     expect(d.dias).toEqual({});
     expect(d.mesesCerrados).toEqual([]);
     expect(d.reglasVistas).toEqual({ yo: false, ethan: false });
+  });
+
+  it("David tiene «sin_tribbu» por defecto; Nico y Carlos, «tribbu»", () => {
+    const estados = Object.fromEntries(
+      crearDatosIniciales().personas.filter((p) => !p.conductor).map((p) => [p.id, p.estadoPorDefecto]),
+    );
+    expect(estados).toEqual({ david: "sin_tribbu", nico: "tribbu", carlos: "tribbu" });
   });
 
   it("devuelve un objeto nuevo cada vez", () => {
