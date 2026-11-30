@@ -3,20 +3,13 @@ import "server-only";
 import { Octokit } from "@octokit/rest";
 
 import { crearDatosIniciales } from "@/lib/datosIniciales";
+import { ErrorConfiguracion } from "@/lib/errores";
 import { ErrorDatosInvalidos, validarDatos } from "@/lib/esquema";
 import type { Datos } from "@/lib/tipos";
 
-export { ErrorDatosInvalidos };
+export { ErrorConfiguracion, ErrorDatosInvalidos };
 
 // ── Errores ──────────────────────────────────────────────────────────────────
-
-/** Faltan variables de entorno necesarias. */
-export class ErrorConfiguracion extends Error {
-  constructor(mensaje: string) {
-    super(mensaje);
-    this.name = "ErrorConfiguracion";
-  }
-}
 
 /** Otra escritura ha modificado data.json a la vez y no se ha podido guardar tras varios intentos. */
 export class ErrorConflicto extends Error {

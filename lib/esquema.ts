@@ -1,41 +1,19 @@
 import { z } from "zod";
 
+import { diaSemana, esFechaValida, esLaborable, esMesValido } from "@/lib/fechas";
+
 /**
  * Esquemas zod de data.json (sección 6 de CLAUDE.md).
  * Los tipos del dominio se derivan de aquí (ver /lib/tipos.ts).
  */
 
-// ── Utilidades de formato ────────────────────────────────────────────────────
-
-const REGEX_FECHA = /^\d{4}-\d{2}-\d{2}$/;
-const REGEX_MES = /^\d{4}-\d{2}$/;
-
-/** Comprueba que "YYYY-MM-DD" es una fecha real del calendario (sin depender de la zona horaria). */
-function esFechaReal(texto: string): boolean {
-  if (!REGEX_FECHA.test(texto)) return false;
-  const [a, m, d] = texto.split("-").map(Number);
-  const fecha = new Date(Date.UTC(a, m - 1, d));
-  return (
-    fecha.getUTCFullYear() === a &&
-    fecha.getUTCMonth() === m - 1 &&
-    fecha.getUTCDate() === d
-  );
-}
-
-/** Día de la semana de una fecha "YYYY-MM-DD" (0 = domingo … 6 = sábado). */
-function diaSemana(texto: string): number {
-  const [a, m, d] = texto.split("-").map(Number);
-  return new Date(Date.UTC(a, m - 1, d)).getUTCDay();
-}
+// ── Formatos ─────────────────────────────────────────────────────────────────
 
 export const esquemaFecha = z
   .string()
-  .refine(esFechaReal, { message: "La fecha debe tener el formato YYYY-MM-DD y existir en el calendario" });
+  .refine(esFechaValida, { message: "La fecha debe tener el formato YYYY-MM-DD y existir en el calendario" });
 
-export const esquemaMes = z.string().refine(
-  (t) => REGEX_MES.test(t) && Number(t.slice(5, 7)) >= 1 && Number(t.slice(5, 7)) <= 12,
-  { message: "El mes debe tener el formato YYYY-MM" },
-);
+export const esquemaMes = z.string().refine(esMesValido, { message: "El mes debe tener el formato YYYY-MM" });
 
 const numeroPositivo = (campo: string) =>
   z.number({ message: `${campo} debe ser un número` }).positive({ message: `${campo} debe ser mayor que 0` });
@@ -93,7 +71,7 @@ export const esquemaConfig = z.object({
     .number({ message: "importeNoViene debe ser un número" })
     .min(0, { message: "importeNoViene no puede ser negativo" }),
   anclaMiercoles: z.object({
-    fechaLunes: esquemaFecha.refine((f) => diaSemana(f) === 1, {
+    fechaLunes: esquemaFecha.refine((f) => esFechaValida(f) && diaSemana(f) === 1, {
       message: "La fecha ancla de los miércoles debe ser un lunes",
     }),
     conductor: esquemaIdConductor,
@@ -118,7 +96,7 @@ export const esquemaDatos = z
     config: esquemaConfig,
     personas: z.array(esquemaPersona),
     dias: z.record(
-      z.string().refine(esFechaReal, {
+      z.string().refine(esFechaValida, {
         message: "Las claves de «dias» deben ser fechas YYYY-MM-DD válidas",
       }),
       esquemaRegistroDia,
@@ -149,7 +127,7 @@ export const esquemaDatos = z
 
     // No se admiten sábados ni domingos (no existen en el sistema).
     for (const fecha of Object.keys(datos.dias)) {
-      if (esFechaReal(fecha) && [0, 6].includes(diaSemana(fecha))) {
+      if (esFechaValida(fecha) && !esLaborable(fecha)) {
         ctx.addIssue({ code: "custom", path: ["dias", fecha], message: `${fecha} es fin de semana` });
       }
     }

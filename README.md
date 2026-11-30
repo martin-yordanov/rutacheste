@@ -38,7 +38,18 @@ de un repositorio privado de GitHub (sin base de datos).
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 ```
 
-Copia el resultado en `AUTH_SECRET`. (La autenticación llega en la fase 2.)
+Copia el resultado en `AUTH_SECRET`. Si algún día lo cambias, se cierran todas las sesiones.
+
+## 3 bis. Generar los hashes de las contraseñas
+
+```bash
+npm run hash
+```
+
+Elige 1 (Martin) o 2 (Ethan), escribe la contraseña (no se muestra; mínimo 8 caracteres) y repítela.
+El script imprime una línea como `PASSWORD_HASH_YO=JDJiJDEy…`: pégala tal cual en `.env.local`.
+Repite para el otro usuario. En Vercel, el nombre de la variable es la parte antes del `=` y el valor,
+la parte de después. El hash va en base64 para que el `$` de bcrypt no se interprete en `.env`.
 
 ## 4. Arrancar en local
 
@@ -49,7 +60,7 @@ cp .env.example .env.local   # en PowerShell: Copy-Item .env.example .env.local
 npm run dev
 ```
 
-Abre <http://localhost:3000/api/estado>. Debe responder:
+Abre <http://localhost:3000>: te llevará a `/login`. Tras entrar, <http://localhost:3000/api/estado> debe responder:
 
 ```json
 { "ok": true, "existeArchivo": false }

@@ -37,8 +37,8 @@ Toda la interfaz, los textos, los mensajes de error y los commits de datos van e
 | GITHUB_DATA_PATH | Ruta del archivo de datos dentro del repo (por defecto `data.json`) |
 | GITHUB_BRANCH | Rama (por defecto `main`) |
 | AUTH_SECRET | Secreto aleatorio (base64, ≥32 bytes) para firmar la sesión |
-| PASSWORD_HASH_YO | Hash bcrypt de la contraseña de Martin |
-| PASSWORD_HASH_ETHAN | Hash bcrypt de la contraseña de Ethan |
+| PASSWORD_HASH_YO | Hash bcrypt de la contraseña de Martin, CODIFICADO EN BASE64 (para evitar que el `$` del hash se expanda en .env). Se genera con `npm run hash` |
+| PASSWORD_HASH_ETHAN | Hash bcrypt de la contraseña de Ethan, CODIFICADO EN BASE64 (para evitar que el `$` del hash se expanda en .env). Se genera con `npm run hash` |
 
 ## 5. Reglas de negocio (FUENTE DE VERDAD — no cambiar sin preguntar)
 
